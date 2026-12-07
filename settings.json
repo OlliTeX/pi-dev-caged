@@ -1,0 +1,54 @@
+{
+  "lastChangelogVersion": "1.8.0",
+  "theme": "dark",
+  "packages": [
+    "npm:pi-subagents",
+    "npm:@narumitw/pi-lsp",
+    "npm:pi-agent-browser-native",
+    "npm:pi-web-access",
+    "npm:pi-codex-goal",
+    {
+      "source": "npm:pi-agent-extensions",
+      "extensions": [
+        "!**/whimsical/**",
+        "!**/sessions/**",
+        "!**/handoff/**"
+      ],
+      "themes": [
+        "+themes/ghostty-dark.json"
+      ]
+    },
+    "npm:pi-hermes-memory",
+    "npm:pi-auto-update"
+  ],
+  "defaultThinkingLevel": "high",
+  "defaultProvider": "ollama",
+  "defaultModel": "qwen4:35b-a3b-1m",
+  "retry": {
+    "enabled": true,
+    "maxRetries": 5,
+    "baseDelayMs": 5000,
+    "provider": {
+      "timeoutMs": 3600000,
+      "maxRetries": 0,
+      "maxRetryDelayMs": 60000
+    }
+  },
+  "httpIdleTimeoutMs": 1800000,
+  "hideThinkingBlock": true,
+  "compaction": {
+    "enabled": true
+  },
+  "extensions": [
+    "+builtin:mcp"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
+    "{\"source\":\"npm:@narumitw/pi-lsp\",\"scope\":\"user\"}": "0.49.14",
+    "{\"source\":\"npm:pi-agent-browser-native\",\"scope\":\"user\"}": "0.9.63",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
+    "{\"source\":\"npm:pi-codex-goal\",\"scope\":\"user\"}": "0.7.14",
+    "{\"source\":\"npm:pi-auto-update\",\"scope\":\"user\"}": "0.1.15"
+  }
+}
+
