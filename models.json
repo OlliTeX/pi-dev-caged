@@ -1,5 +1,24 @@
 {
   "providers": {
+    "academiccloud": {
+      "baseUrl": "https://chat-ai.academiccloud.de/v1",
+      "api": "openai-completions",
+      "apiKey": "REDACTED",
+      "compat": {
+        "supportsDeveloperRole": false
+      },
+      "models": [
+        {
+          "id": "qwen3.8-27b",
+          "reasoning": true,
+          "compat": {
+            "thinkingFormat": "qwen"
+          },
+          "contextWindow": 262144,
+          "maxTokens": 262144
+        }
+      ]
+    },
     "ollama": {
       "baseUrl": "http://gate0.neuro.uni-bremen.de:11434/v1",
       "api": "openai-completions",

@@ -50,9 +50,6 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
 
 RUN mkdir -p /home/pi/.pi/agent
 
-COPY --chown=pi:pi models.json /home/pi/.pi/agent/models.json
-COPY --chown=pi:pi settings.json /home/pi/.pi/agent/settings.json
-
 USER root
 RUN printf '#!/usr/bin/env bash\nset -e\nexport PATH="/home/pi/.local/bin:${PATH}"\nexport NVM_DIR="/home/pi/.nvm"\n[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\nexec pi "$@"\n' > /usr/local/bin/pi-entrypoint.sh \
     && chmod +x /usr/local/bin/pi-entrypoint.sh

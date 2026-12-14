@@ -5,10 +5,25 @@ IMAGE        := $(IMAGE_NAME):$(IMAGE_TAG)
 HOST_UID     := $(shell id -u)
 HOST_GID     := $(shell id -g)
 
+NVM_VOL       ?= pi-nvm-data
+MODELS_JSON   ?= $(CURDIR)/models.json
+SETTINGS_JSON ?= $(CURDIR)/settings.json
+
+# Mounts shared by run and shell
+PI_MOUNTS = \
+	-v "$(WORKDIR):/workspace" \
+	-v "$(AGENT_VOL):/home/pi/.pi/agent" \
+	-v "$(UV_CACHE_VOL):/home/pi/.cache/uv" \
+	-v "$(NVM_VOL):/home/pi/.nvm" \
+	-v "$(MODELS_JSON):/home/pi/.pi/agent/models.json:ro" \
+	-v "$(SETTINGS_JSON):/home/pi/.pi/agent/settings.json"
+
 # Pass WORKDIR=/path/to/project on the command line (defaults to current directory)
 WORKDIR      ?= $(PWD)
 AGENT_VOL    ?= pi-agent-data
 UV_CACHE_VOL ?= pi-uv-cache
+
+API_URL ?= https://chat-ai.academiccloud.de/v1
 
 # Extra safety & hardening flags for Docker run
 DOCKER_RUN_FLAGS ?= \
@@ -21,7 +36,7 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache push pull run shell verify clean-vol
+.PHONY: help build build-no-cache push pull run shell verify clean-vol prepare
 
 help:
 	@echo "Targets:"
@@ -33,6 +48,7 @@ help:
 	@echo "  make shell WORKDIR=/path/to/repo Open a bash shell in the container"
 	@echo "  make verify                      Verify Node, npm, pi, and uv inside container"
 	@echo "  make clean-vol                   Remove persistent pi agent and uv volumes"
+	@echo "  make models [API_TOKEN=...]      List models available at the API endpoint"
 
 build:
 	docker build \
@@ -52,26 +68,19 @@ push:
 pull:
 	docker pull $(IMAGE)
 
-run:
+prepare:
+	@test -f "$(MODELS_JSON)"   || { echo "Missing $(MODELS_JSON)"   >&2; exit 1; }
+	@test -f "$(SETTINGS_JSON)" || { echo "Missing $(SETTINGS_JSON)" >&2; exit 1; }
 	@mkdir -p "$(WORKDIR)"
-	@docker volume create $(AGENT_VOL) >/dev/null
+	@docker volume create $(AGENT_VOL)    >/dev/null
 	@docker volume create $(UV_CACHE_VOL) >/dev/null
-	docker run $(DOCKER_RUN_FLAGS) \
-		-v "$(WORKDIR):/workspace" \
-		-v "$(AGENT_VOL):/home/pi/.pi/agent" \
-		-v "$(UV_CACHE_VOL):/home/pi/.cache/uv" \
-		$(IMAGE)
+	@docker volume create $(NVM_VOL)      >/dev/null
 
-shell:
-	@mkdir -p "$(WORKDIR)"
-	@docker volume create $(AGENT_VOL) >/dev/null
-	@docker volume create $(UV_CACHE_VOL) >/dev/null
-	docker run $(DOCKER_RUN_FLAGS) \
-		--entrypoint /bin/bash \
-		-v "$(WORKDIR):/workspace" \
-		-v "$(AGENT_VOL):/home/pi/.pi/agent" \
-		-v "$(UV_CACHE_VOL):/home/pi/.cache/uv" \
-		$(IMAGE)
+run: prepare
+	docker run $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
+
+shell: prepare
+	docker run $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
 
 verify:
 	docker run --rm --entrypoint /bin/bash $(IMAGE) -c '\
@@ -81,4 +90,15 @@ verify:
 		node -v && npm -v && pi --version && uv --version'
 
 clean-vol:
-	docker volume rm $(AGENT_VOL) $(UV_CACHE_VOL)
+	docker volume rm $(AGENT_VOL) $(UV_CACHE_VOL) $(NVM_VOL)
+
+models:
+	@docker run $(DOCKER_RUN_FLAGS) \
+		--entrypoint /bin/bash \
+		-e API_URL="$(API_URL)" \
+		-e API_TOKEN \
+		$(IMAGE) -c '\
+		if [ -z "$$API_TOKEN" ]; then read -r -s -p "API token: " API_TOKEN; echo; fi; \
+		resp=$$(curl -sS --fail-with-body "$$API_URL/models" \
+			-H "Authorization: Bearer $$API_TOKEN") || { echo "$$resp" >&2; exit 1; }; \
+		echo "$$resp" | jq -r ".data[].id"'

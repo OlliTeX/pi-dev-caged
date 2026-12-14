@@ -22,8 +22,8 @@
     "npm:pi-auto-update"
   ],
   "defaultThinkingLevel": "high",
-  "defaultProvider": "ollama",
-  "defaultModel": "qwen4:35b-a3b-1m",
+  "defaultProvider": "academiccloud",
+  "defaultModel": "qwen3.8-27b",
   "retry": {
     "enabled": true,
     "maxRetries": 5,
