@@ -1,18 +1,93 @@
-You need an Academic Cloud API Key via: 
-https://saia.gwdg.de/keys 
-and put it under REDACTED in models.json:
+# pi-dev-caged
 
-```
-    "academiccloud": {
-      "baseUrl": "https://chat-ai.academiccloud.de/v1",
-      "api": "openai-completions",
-      "apiKey": "REDACTED",
-      "compat": {
-        "supportsDeveloperRole": false
-      },
+## Prerequisites
+
+- Docker (Docker Engine on Linux, Docker Desktop on Windows/macOS)
+- GNU Make
+- `models.json` and `settings.json` in this repository root
+- Academic Cloud API key: https://saia.gwdg.de/keys
+
+Set your key in `models.json`, for example:
+
+```json
+"academiccloud": {
+  "baseUrl": "https://chat-ai.academiccloud.de/v1",
+  "api": "openai-completions",
+  "apiKey": "REDACTED",
+  "compat": {
+    "supportsDeveloperRole": false
+  }
+}
 ```
 
-Put the four files into your working dir, change in your working dir and run 
+## Build image
+
+### Linux
+
+```bash
+make build
 ```
+
+### Windows
+
+Use **WSL2** or **Git Bash**:
+
+```bash
+make build
+```
+
+### macOS
+
+```bash
+make build
+```
+
+## Cross-build (for example: build linux/arm64 on linux/amd64)
+
+```bash
+make xbuild XBUILD_PLATFORM=linux/arm64
+```
+
+This uses `docker buildx build --platform ... --load` and loads the single-platform image into your local Docker image store.
+
+## Run agent (`make run`)
+
+Run from the repository directory (or pass `WORKDIR=/path/to/project`):
+
+### Linux
+
+```bash
+make run
+```
+
+### Windows (WSL2 / Git Bash)
+
+```bash
+make run
+```
+
+### macOS
+
+```bash
+make run
+```
+
+## Open shell (`make shell`)
+
+### Linux
+
+```bash
+make shell
+```
+
+### Windows (WSL2 / Git Bash)
+
+```bash
+make shell
+```
+
+### macOS
+
+```bash
 make shell
 ```

@@ -1,6 +1,7 @@
 IMAGE_NAME   ?= ollitex/pi-agent-ubuntu26
 IMAGE_TAG    ?= latest
 IMAGE        := $(IMAGE_NAME):$(IMAGE_TAG)
+XBUILD_PLATFORM ?= linux/arm64
 
 HOST_UID     ?= 1000
 HOST_GID     ?= 1000
@@ -43,12 +44,13 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache push pull run shell verify clean-vol prepare
+.PHONY: help build build-no-cache xbuild push pull run shell verify clean-vol prepare
 
 help:
 	@echo "Targets:"
 	@echo "  make build [IMAGE_TAG=...]        Build $(IMAGE_NAME):<tag>"
 	@echo "  make build-no-cache              Build without layer cache"
+	@echo "  make xbuild [XBUILD_PLATFORM=linux/arm64]  Cross-build with docker buildx and load locally"
 	@echo "  make push [IMAGE_TAG=...]         Push $(IMAGE_NAME):<tag> to registry"
 	@echo "  make pull [IMAGE_TAG=...]         Pull $(IMAGE_NAME):<tag> from registry"
 	@echo "  make run WORKDIR=/path/to/repo   Run pi agent mounted at /workspace"
@@ -68,6 +70,14 @@ build-no-cache:
 		--build-arg UID=$(HOST_UID) \
 		--build-arg GID=$(HOST_GID) \
 		-t $(IMAGE) .
+
+xbuild:
+	docker buildx build \
+		--platform $(XBUILD_PLATFORM) \
+		--build-arg UID=$(HOST_UID) \
+		--build-arg GID=$(HOST_GID) \
+		-t $(IMAGE) \
+		--load .
 
 push:
 	docker push $(IMAGE)
