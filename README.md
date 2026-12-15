@@ -44,6 +44,14 @@ make build
 
 ## Cross-build (for example: build linux/arm64 on linux/amd64)
 
+On Linux hosts, install QEMU/binfmt support once before the first cross-build:
+
+```bash
+make xbuild-setup XBUILD_PLATFORM=linux/arm64
+```
+
+This registers the requested architecture with the host kernel and requires Docker permission to run a privileged container. Skip this step if your host already has emulation configured or is native to the target architecture.
+
 ```bash
 make xbuild XBUILD_PLATFORM=linux/arm64
 ```
