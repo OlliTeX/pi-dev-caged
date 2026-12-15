@@ -67,6 +67,26 @@ make xshell XBUILD_PLATFORM=linux/arm64
 
 These targets run the image with Docker's `--platform` option and use the same mounts and runtime safety flags as `run` and `shell`.
 
+## Run without Make
+
+Use the POSIX shell script on Linux or macOS:
+
+```bash
+./pi-agent.sh run
+./pi-agent.sh shell
+XBUILD_PLATFORM=linux/arm64 ./pi-agent.sh run
+```
+
+Use the PowerShell script on Windows:
+
+```powershell
+.\pi-agent.ps1 run
+.\pi-agent.ps1 shell
+.\pi-agent.ps1 run -Platform linux/arm64
+```
+
+The scripts create the same Docker volumes and mounts as the Make targets. Set `WORKDIR`, `MODELS_JSON`, `SETTINGS_JSON`, `IMAGE_NAME`, `IMAGE_TAG`, `XBUILD_PLATFORM`, or the volume-name environment variables to override their defaults.
+
 ## Run agent (`make run`)
 
 Run from the repository directory (or pass `WORKDIR=/path/to/project`):
