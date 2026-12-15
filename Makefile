@@ -2,12 +2,20 @@ IMAGE_NAME   ?= ollitex/pi-agent-ubuntu26
 IMAGE_TAG    ?= latest
 IMAGE        := $(IMAGE_NAME):$(IMAGE_TAG)
 
-HOST_UID     := $(shell id -u)
-HOST_GID     := $(shell id -g)
+HOST_UID     ?= 1000
+HOST_GID     ?= 1000
 
 NVM_VOL       ?= pi-nvm-data
 MODELS_JSON   ?= $(CURDIR)/models.json
 SETTINGS_JSON ?= $(CURDIR)/settings.json
+WORKDIR       ?= $(CURDIR)
+
+ifeq ($(OS),Windows_NT)
+	# Keep default UID/GID values on Windows hosts.
+else
+	HOST_UID := $(shell id -u)
+	HOST_GID := $(shell id -g)
+endif
 
 # Mounts shared by run and shell
 PI_MOUNTS = \
@@ -19,7 +27,6 @@ PI_MOUNTS = \
 	-v "$(SETTINGS_JSON):/home/pi/.pi/agent/settings.json"
 
 # Pass WORKDIR=/path/to/project on the command line (defaults to current directory)
-WORKDIR      ?= $(PWD)
 AGENT_VOL    ?= pi-agent-data
 UV_CACHE_VOL ?= pi-uv-cache
 
