@@ -45,7 +45,7 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache xbuild xbuild-setup push pull run shell verify clean-vol prepare
+.PHONY: help build build-no-cache xbuild xbuild-setup push pull run shell xrun xshell verify clean-vol prepare
 
 help:
 	@echo "Targets:"
@@ -57,6 +57,8 @@ help:
 	@echo "  make pull [IMAGE_TAG=...]         Pull $(IMAGE_NAME):<tag> from registry"
 	@echo "  make run WORKDIR=/path/to/repo   Run pi agent mounted at /workspace"
 	@echo "  make shell WORKDIR=/path/to/repo Open a bash shell in the container"
+	@echo "  make xrun [XBUILD_PLATFORM=linux/arm64]  Run the cross-built image under emulation"
+	@echo "  make xshell [XBUILD_PLATFORM=linux/arm64] Open a shell in the cross-built image"
 	@echo "  make verify                      Verify Node, npm, pi, and uv inside container"
 	@echo "  make clean-vol                   Remove persistent pi agent and uv volumes"
 	@echo "  make models [API_TOKEN=...]      List models available at the API endpoint"
@@ -103,6 +105,12 @@ run: prepare
 
 shell: prepare
 	docker run $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
+
+xrun: prepare
+	docker run --platform $(XBUILD_PLATFORM) $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
+
+xshell: prepare
+	docker run --platform $(XBUILD_PLATFORM) $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
 
 verify:
 	docker run --rm --entrypoint /bin/bash $(IMAGE) -c '\

@@ -58,6 +58,15 @@ make xbuild XBUILD_PLATFORM=linux/arm64
 
 This uses `docker buildx build --platform ... --load` and loads the single-platform image into your local Docker image store.
 
+After setting up binfmt/QEMU and building, run or open a shell in the ARM64 image on an AMD64 host with:
+
+```bash
+make xrun XBUILD_PLATFORM=linux/arm64
+make xshell XBUILD_PLATFORM=linux/arm64
+```
+
+These targets run the image with Docker's `--platform` option and use the same mounts and runtime safety flags as `run` and `shell`.
+
 ## Run agent (`make run`)
 
 Run from the repository directory (or pass `WORKDIR=/path/to/project`):
