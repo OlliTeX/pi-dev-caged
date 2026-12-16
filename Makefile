@@ -3,6 +3,8 @@ IMAGE_TAG    ?= latest
 IMAGE        := $(IMAGE_NAME):$(IMAGE_TAG)
 XBUILD_PLATFORM ?= linux/arm64
 XBUILD_ARCH     := $(notdir $(XBUILD_PLATFORM))
+XPUSH_PLATFORMS ?= linux/amd64,linux/arm64
+XPUSH_BUILDER   ?= pi-multi
 
 HOST_UID     ?= 1000
 HOST_GID     ?= 1000
@@ -45,7 +47,7 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache xbuild xbuild-setup push pull run shell xrun xshell verify clean-vol prepare
+.PHONY: help build build-no-cache xbuild xbuild-setup push xpush pull run shell xrun xshell verify clean-vol prepare
 
 help:
 	@echo "Targets:"
@@ -54,6 +56,7 @@ help:
 	@echo "  make xbuild [XBUILD_PLATFORM=linux/arm64]  Cross-build with docker buildx and load locally"
 	@echo "  make xbuild-setup                Install binfmt/QEMU for $(XBUILD_ARCH) cross-builds"
 	@echo "  make push [IMAGE_TAG=...]         Push $(IMAGE_NAME):<tag> to registry"
+	@echo "  make xpush [IMAGE_TAG=...]        Build and push a multi-platform image"
 	@echo "  make pull [IMAGE_TAG=...]         Pull $(IMAGE_NAME):<tag> from registry"
 	@echo "  make run WORKDIR=/path/to/repo   Run pi agent mounted at /workspace"
 	@echo "  make shell WORKDIR=/path/to/repo Open a bash shell in the container"
@@ -88,6 +91,15 @@ xbuild-setup:
 
 push:
 	docker push $(IMAGE)
+
+xpush:
+	docker buildx build \
+		--builder $(XPUSH_BUILDER) \
+		--platform $(XPUSH_PLATFORMS) \
+		--build-arg UID=$(HOST_UID) \
+		--build-arg GID=$(HOST_GID) \
+		-t $(IMAGE) \
+		--push .
 
 pull:
 	docker pull $(IMAGE)

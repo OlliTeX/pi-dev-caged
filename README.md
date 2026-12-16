@@ -67,6 +67,26 @@ make xshell XBUILD_PLATFORM=linux/arm64
 
 These targets run the image with Docker's `--platform` option and use the same mounts and runtime safety flags as `run` and `shell`.
 
+## Push a multi-platform image
+
+Create a multi-platform Buildx builder once (skip this if `pi-multi` already exists), and log in to the registry:
+
+```bash
+docker buildx create --name pi-multi --driver docker-container
+docker login
+```
+
+Ensure emulation is available for any non-native platform, as described above. Then build and push both AMD64 and ARM64 under the same tag:
+
+```bash
+make xpush
+docker buildx imagetools inspect ollitex/pi-agent-ubuntu26:latest
+```
+
+`xpush` builds and pushes directly to the registry; it does not load the image locally. Override `XPUSH_BUILDER`, `XPUSH_PLATFORMS` (a comma-separated list), `IMAGE_NAME`, or `IMAGE_TAG` as needed. The image is built with the build host's UID and GID.
+
+Do not run `make push` afterward for the same tag unless you intend to replace the multi-platform registry image with the locally tagged image.
+
 ## Run without Make
 
 Use the POSIX shell script on Linux or macOS:
