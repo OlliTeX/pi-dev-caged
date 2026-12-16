@@ -67,6 +67,8 @@ make xshell XBUILD_PLATFORM=linux/arm64
 
 These targets run the image with Docker's `--platform` option and use the same mounts and runtime safety flags as `run` and `shell`.
 
+Node and nvm installations persist in platform-specific Docker volumes, such as `pi-nvm-linux-amd64` and `pi-nvm-linux-arm64`, so binaries from one architecture do not mask those in the other image. Existing `pi-nvm-data` volumes are not deleted or migrated. Set `NVM_VOL` explicitly to use a different volume; use a separate volume for each platform. `make clean-vol` removes the native platform's NVM volume (or the volume selected by `NVM_VOL`), along with the agent and uv volumes.
+
 ## Push a multi-platform image
 
 Create a multi-platform Buildx builder once (skip this if `pi-multi` already exists), and log in to the registry:

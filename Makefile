@@ -9,7 +9,18 @@ XPUSH_BUILDER   ?= pi-multi
 HOST_UID     ?= 1000
 HOST_GID     ?= 1000
 
-NVM_VOL       ?= pi-nvm-data
+ifeq ($(OS),Windows_NT)
+	HOST_ARCH := $(PROCESSOR_ARCHITECTURE)
+else
+	HOST_ARCH := $(shell uname -m)
+endif
+ifneq ($(filter x86_64 amd64 AMD64,$(HOST_ARCH)),)
+	HOST_ARCH := amd64
+else ifneq ($(filter aarch64 arm64 ARM64,$(HOST_ARCH)),)
+	HOST_ARCH := arm64
+endif
+NVM_PLATFORM  ?= linux/$(HOST_ARCH)
+NVM_VOL       ?= pi-nvm-$(subst /,-,$(NVM_PLATFORM))
 MODELS_JSON   ?= $(CURDIR)/models.json
 SETTINGS_JSON ?= $(CURDIR)/settings.json
 WORKDIR       ?= $(CURDIR)
@@ -33,6 +44,7 @@ PI_MOUNTS = \
 # Pass WORKDIR=/path/to/project on the command line (defaults to current directory)
 AGENT_VOL    ?= pi-agent-data
 UV_CACHE_VOL ?= pi-uv-cache
+xrun xshell: NVM_PLATFORM = $(XBUILD_PLATFORM)
 
 API_URL ?= https://chat-ai.academiccloud.de/v1
 
@@ -64,7 +76,7 @@ help:
 	@echo "  make xrun [XBUILD_PLATFORM=linux/arm64]  Run the cross-built image under emulation"
 	@echo "  make xshell [XBUILD_PLATFORM=linux/arm64] Open a shell in the cross-built image"
 	@echo "  make verify                      Verify Node, npm, pi, and uv inside container"
-	@echo "  make clean-vol                   Remove persistent pi agent and uv volumes"
+	@echo "  make clean-vol                   Remove agent, uv, and selected NVM volumes"
 	@echo "  make models [API_TOKEN=...]      List models available at the API endpoint"
 
 build:

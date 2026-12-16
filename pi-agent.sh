@@ -27,7 +27,19 @@ IMAGE_TAG=${IMAGE_TAG:-latest}
 WORKDIR=${WORKDIR:-$(pwd)}
 AGENT_VOL=${AGENT_VOL:-pi-agent-data}
 UV_CACHE_VOL=${UV_CACHE_VOL:-pi-uv-cache}
-NVM_VOL=${NVM_VOL:-pi-nvm-data}
+if [ -z "${NVM_VOL:-}" ]; then
+    if [ -n "${XBUILD_PLATFORM:-}" ]; then
+        nvm_platform=$XBUILD_PLATFORM
+    else
+        host_arch=$(uname -m)
+        case "$host_arch" in
+            x86_64|amd64|AMD64) host_arch=amd64 ;;
+            aarch64|arm64|ARM64) host_arch=arm64 ;;
+        esac
+        nvm_platform=linux/$host_arch
+    fi
+    NVM_VOL=pi-nvm-$(printf '%s' "$nvm_platform" | tr / -)
+fi
 MODELS_JSON=${MODELS_JSON:-"$SCRIPT_DIR/models.json"}
 SETTINGS_JSON=${SETTINGS_JSON:-"$SCRIPT_DIR/settings.json"}
 

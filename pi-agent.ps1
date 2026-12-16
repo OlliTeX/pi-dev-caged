@@ -46,7 +46,16 @@ $imageName = Get-EnvValue -Name "IMAGE_NAME" -Default "ollitex/pi-agent-ubuntu26
 $imageTag = Get-EnvValue -Name "IMAGE_TAG" -Default "latest"
 $agentVol = Get-EnvValue -Name "AGENT_VOL" -Default "pi-agent-data"
 $uvCacheVol = Get-EnvValue -Name "UV_CACHE_VOL" -Default "pi-uv-cache"
-$nvmVol = Get-EnvValue -Name "NVM_VOL" -Default "pi-nvm-data"
+if ([string]::IsNullOrWhiteSpace($Platform)) {
+    $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+    if ($hostArch -eq "x64") {
+        $hostArch = "amd64"
+    }
+    $nvmPlatform = "linux/$hostArch"
+} else {
+    $nvmPlatform = $Platform
+}
+$nvmVol = Get-EnvValue -Name "NVM_VOL" -Default ("pi-nvm-" + $nvmPlatform.Replace("/", "-"))
 
 foreach ($volume in @($agentVol, $uvCacheVol, $nvmVol)) {
     docker volume create $volume | Out-Null
