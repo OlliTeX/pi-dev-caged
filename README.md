@@ -20,8 +20,8 @@
 
 ### Windows
 
-1. Install and start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers. Follow its WSL 2 setup instructions if using the WSL 2 backend.
-2. Install [Git for Windows](https://git-scm.com/install/windows), open PowerShell, and check that Docker is running:
+1. Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) using **Install for all users**, then start it. For the setup described here, sign in to Windows with the personal Windows account that will use Docker Desktop, and run Docker Desktop in that same account's session. Follow its WSL 2 setup instructions if using the WSL 2 backend.
+2. Install [Git for Windows](https://git-scm.com/install/windows), open PowerShell in that same account, and check that Docker Desktop's engine is running. `docker info` must show a **Server** section; if it reports that it cannot connect to the Docker API, start Docker Desktop in this account first.
 
    ```powershell
    git clone https://github.com/OlliTeX/pi-dev-caged.git
