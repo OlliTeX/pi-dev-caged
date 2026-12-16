@@ -47,7 +47,7 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache xbuild xbuild-setup push xpush pull run shell xrun xshell verify clean-vol prepare
+.PHONY: help build build-no-cache xbuild xbuild-setup push xpush xpush-setup pull run shell xrun xshell verify clean-vol prepare
 
 help:
 	@echo "Targets:"
@@ -57,6 +57,7 @@ help:
 	@echo "  make xbuild-setup                Install binfmt/QEMU for $(XBUILD_ARCH) cross-builds"
 	@echo "  make push [IMAGE_TAG=...]         Push $(IMAGE_NAME):<tag> to registry"
 	@echo "  make xpush [IMAGE_TAG=...]        Build and push a multi-platform image"
+	@echo "  make xpush-setup                 Create the $(XPUSH_BUILDER) Buildx builder"
 	@echo "  make pull [IMAGE_TAG=...]         Pull $(IMAGE_NAME):<tag> from registry"
 	@echo "  make run WORKDIR=/path/to/repo   Run pi agent mounted at /workspace"
 	@echo "  make shell WORKDIR=/path/to/repo Open a bash shell in the container"
@@ -91,6 +92,9 @@ xbuild-setup:
 
 push:
 	docker push $(IMAGE)
+
+xpush-setup:
+	docker buildx create --name $(XPUSH_BUILDER) --driver docker-container
 
 xpush:
 	docker buildx build \

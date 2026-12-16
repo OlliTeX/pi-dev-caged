@@ -72,7 +72,7 @@ These targets run the image with Docker's `--platform` option and use the same m
 Create a multi-platform Buildx builder once (skip this if `pi-multi` already exists), and log in to the registry:
 
 ```bash
-docker buildx create --name pi-multi --driver docker-container
+make xpush-setup
 docker login
 ```
 
