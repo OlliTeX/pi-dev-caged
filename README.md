@@ -2,12 +2,70 @@
 
 ## Prerequisites
 
-- Docker (Docker Engine on Linux, Docker Desktop on Windows/macOS)
-- GNU Make
-- `models.json` and `settings.json` in this repository root
-- Academic Cloud API key: https://saia.gwdg.de/keys
+- Docker with Linux container support, and Git
+- An Academic Cloud API key: https://saia.gwdg.de/keys
+- GNU Make only if you want to use the Make targets or build the image using the instructions below
 
-Set your key in `models.json`, for example:
+### Linux
+
+1. Install [Docker Engine](https://docs.docker.com/engine/install/) for your distribution and start its service. Alternatively, use Docker Desktop for Linux.
+2. Ensure your user can run Docker commands. See Docker's [Linux post-install instructions](https://docs.docker.com/engine/install/linux-postinstall/); membership in the `docker` group grants root-level privileges.
+3. Install Git, clone this repository, and check that Docker is running:
+
+   ```sh
+   git clone https://github.com/OlliTeX/pi-dev-caged.git
+   cd pi-dev-caged
+   docker info
+   ```
+
+### Windows
+
+1. Install and start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers. Follow its WSL 2 setup instructions if using the WSL 2 backend.
+2. Install [Git for Windows](https://git-scm.com/install/windows), open PowerShell, and check that Docker is running:
+
+   ```powershell
+   git clone https://github.com/OlliTeX/pi-dev-caged.git
+   cd pi-dev-caged
+   docker info
+   ```
+
+   The PowerShell launcher does not need Make. If your execution policy blocks local scripts, consult the [PowerShell execution policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies) and your organization's policy.
+
+### macOS (OS X)
+
+1. Install and start [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/), choosing the installer for your Mac's processor.
+2. Install Git, open Terminal, and check that Docker is running:
+
+   ```sh
+   git clone https://github.com/OlliTeX/pi-dev-caged.git
+   cd pi-dev-caged
+   docker info
+   ```
+
+### Configure the API key
+
+The repository includes `models.json` and `settings.json`. The launcher mounts the model configuration read-only and the settings file read-write. Since `models.json` is tracked by Git, keep your API key in a separate copy and **do not commit it**.
+
+On Linux or macOS:
+
+```sh
+mkdir -p "$HOME/.config/pi-dev-caged"
+test -e "$HOME/.config/pi-dev-caged/models.json" || cp models.json "$HOME/.config/pi-dev-caged/models.json"
+chmod 600 "$HOME/.config/pi-dev-caged/models.json"
+export MODELS_JSON="$HOME/.config/pi-dev-caged/models.json"
+```
+
+In PowerShell on Windows:
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$HOME\.config\pi-dev-caged" | Out-Null
+if (-not (Test-Path "$HOME\.config\pi-dev-caged\models.json")) {
+    Copy-Item models.json "$HOME\.config\pi-dev-caged\models.json"
+}
+$env:MODELS_JSON = Join-Path $HOME ".config\pi-dev-caged\models.json"
+```
+
+Edit the copied file and set your key in the `providers.academiccloud` entry, for example:
 
 ```json
 "academiccloud": {
@@ -19,6 +77,20 @@ Set your key in `models.json`, for example:
   }
 }
 ```
+
+Keep the rest of the configuration, including its `models` list. Set `MODELS_JSON` again in each new terminal session. Protect the copied file with appropriate file permissions.
+
+### Pull and run
+
+From the repository directory, download the image for your host's architecture:
+
+```sh
+docker pull ollitex/pi-agent-ubuntu26:latest
+```
+
+Run `./pi-agent.sh run` on Linux/macOS, or `.\pi-agent.ps1 run` in Windows PowerShell. Use `shell` instead of `run` to open a shell. The current directory is mounted at `/workspace` by default; set `WORKDIR` (or use `-Workdir` with PowerShell) to mount a different project.
+
+On Linux, if the container cannot read the key file or write to a mounted project or settings file, the image's `pi` UID/GID may differ from your host user. Build locally as your normal user with `make build` to embed your host UID/GID; existing Docker volumes may retain their previous ownership.
 
 ## Build image
 
