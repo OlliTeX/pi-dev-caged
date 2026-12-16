@@ -47,11 +47,18 @@ $imageTag = Get-EnvValue -Name "IMAGE_TAG" -Default "latest"
 $agentVol = Get-EnvValue -Name "AGENT_VOL" -Default "pi-agent-data"
 $uvCacheVol = Get-EnvValue -Name "UV_CACHE_VOL" -Default "pi-uv-cache"
 if ([string]::IsNullOrWhiteSpace($Platform)) {
-    $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
-    if ($hostArch -eq "x64") {
-        $hostArch = "amd64"
+    $hostArch = $env:PROCESSOR_ARCHITEW6432
+    if ([string]::IsNullOrWhiteSpace($hostArch)) {
+        $hostArch = $env:PROCESSOR_ARCHITECTURE
     }
-    $Platform = "linux/$hostArch"
+    if ([string]::IsNullOrWhiteSpace($hostArch)) {
+        $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    }
+    switch ($hostArch.ToLowerInvariant()) {
+        { $_ -in "amd64", "x64" } { $Platform = "linux/amd64" }
+        "arm64" { $Platform = "linux/arm64" }
+        default { throw "Unsupported host architecture '$hostArch'. Specify -Platform explicitly." }
+    }
 }
 $nvmVol = Get-EnvValue -Name "NVM_VOL" -Default ("pi-nvm-" + $Platform.Replace("/", "-"))
 
