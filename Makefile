@@ -19,7 +19,8 @@ ifneq ($(filter x86_64 amd64 AMD64,$(HOST_ARCH)),)
 else ifneq ($(filter aarch64 arm64 ARM64,$(HOST_ARCH)),)
 	HOST_ARCH := arm64
 endif
-NVM_PLATFORM  ?= linux/$(HOST_ARCH)
+NATIVE_PLATFORM ?= linux/$(HOST_ARCH)
+NVM_PLATFORM  ?= $(NATIVE_PLATFORM)
 NVM_VOL       ?= pi-nvm-$(subst /,-,$(NVM_PLATFORM))
 MODELS_JSON   ?= $(CURDIR)/models.json
 SETTINGS_JSON ?= $(CURDIR)/settings.json
@@ -118,7 +119,7 @@ xpush:
 		--push .
 
 pull:
-	docker pull $(IMAGE)
+	docker pull --platform $(NATIVE_PLATFORM) $(IMAGE)
 
 prepare:
 	@test -f "$(MODELS_JSON)"   || { echo "Missing $(MODELS_JSON)"   >&2; exit 1; }
@@ -129,10 +130,10 @@ prepare:
 	@docker volume create $(NVM_VOL)      >/dev/null
 
 run: prepare
-	docker run $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
+	docker run --platform $(NATIVE_PLATFORM) $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
 
 shell: prepare
-	docker run $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
+	docker run --platform $(NATIVE_PLATFORM) $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
 
 xrun: prepare
 	docker run --platform $(XBUILD_PLATFORM) $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
@@ -141,7 +142,7 @@ xshell: prepare
 	docker run --platform $(XBUILD_PLATFORM) $(DOCKER_RUN_FLAGS) --entrypoint /bin/bash $(PI_MOUNTS) $(IMAGE)
 
 verify:
-	docker run --rm --entrypoint /bin/bash $(IMAGE) -c '\
+	docker run --platform $(NATIVE_PLATFORM) --rm --entrypoint /bin/bash $(IMAGE) -c '\
 		export PATH="/home/pi/.local/bin:$$PATH" && \
 		export NVM_DIR="/home/pi/.nvm" && \
 		[ -s "$$NVM_DIR/nvm.sh" ] && . "$$NVM_DIR/nvm.sh" && \
@@ -151,7 +152,7 @@ clean-vol:
 	docker volume rm $(AGENT_VOL) $(UV_CACHE_VOL) $(NVM_VOL)
 
 models:
-	@docker run $(DOCKER_RUN_FLAGS) \
+	@docker run --platform $(NATIVE_PLATFORM) $(DOCKER_RUN_FLAGS) \
 		--entrypoint /bin/bash \
 		-e API_URL="$(API_URL)" \
 		-e API_TOKEN \

@@ -51,11 +51,9 @@ if ([string]::IsNullOrWhiteSpace($Platform)) {
     if ($hostArch -eq "x64") {
         $hostArch = "amd64"
     }
-    $nvmPlatform = "linux/$hostArch"
-} else {
-    $nvmPlatform = $Platform
+    $Platform = "linux/$hostArch"
 }
-$nvmVol = Get-EnvValue -Name "NVM_VOL" -Default ("pi-nvm-" + $nvmPlatform.Replace("/", "-"))
+$nvmVol = Get-EnvValue -Name "NVM_VOL" -Default ("pi-nvm-" + $Platform.Replace("/", "-"))
 
 foreach ($volume in @($agentVol, $uvCacheVol, $nvmVol)) {
     docker volume create $volume | Out-Null
@@ -64,10 +62,7 @@ foreach ($volume in @($agentVol, $uvCacheVol, $nvmVol)) {
     }
 }
 
-$dockerArgs = @("run")
-if (-not [string]::IsNullOrWhiteSpace($Platform)) {
-    $dockerArgs += @("--platform", $Platform)
-}
+$dockerArgs = @("run", "--platform", $Platform)
 $dockerArgs += @(
     "--rm",
     "-it",

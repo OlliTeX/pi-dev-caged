@@ -27,19 +27,17 @@ IMAGE_TAG=${IMAGE_TAG:-latest}
 WORKDIR=${WORKDIR:-$(pwd)}
 AGENT_VOL=${AGENT_VOL:-pi-agent-data}
 UV_CACHE_VOL=${UV_CACHE_VOL:-pi-uv-cache}
-if [ -z "${NVM_VOL:-}" ]; then
-    if [ -n "${XBUILD_PLATFORM:-}" ]; then
-        nvm_platform=$XBUILD_PLATFORM
-    else
-        host_arch=$(uname -m)
-        case "$host_arch" in
-            x86_64|amd64|AMD64) host_arch=amd64 ;;
-            aarch64|arm64|ARM64) host_arch=arm64 ;;
-        esac
-        nvm_platform=linux/$host_arch
-    fi
-    NVM_VOL=pi-nvm-$(printf '%s' "$nvm_platform" | tr / -)
+if [ -n "${XBUILD_PLATFORM:-}" ]; then
+    run_platform=$XBUILD_PLATFORM
+else
+    host_arch=$(uname -m)
+    case "$host_arch" in
+        x86_64|amd64|AMD64) host_arch=amd64 ;;
+        aarch64|arm64|ARM64) host_arch=arm64 ;;
+    esac
+    run_platform=linux/$host_arch
 fi
+NVM_VOL=${NVM_VOL:-pi-nvm-$(printf '%s' "$run_platform" | tr / -)}
 MODELS_JSON=${MODELS_JSON:-"$SCRIPT_DIR/models.json"}
 SETTINGS_JSON=${SETTINGS_JSON:-"$SCRIPT_DIR/settings.json"}
 
@@ -57,11 +55,7 @@ docker volume create "$AGENT_VOL" >/dev/null
 docker volume create "$UV_CACHE_VOL" >/dev/null
 docker volume create "$NVM_VOL" >/dev/null
 
-set -- run
-if [ -n "${XBUILD_PLATFORM:-}" ]; then
-    set -- "$@" --platform "$XBUILD_PLATFORM"
-fi
-set -- "$@" \
+set -- run --platform "$run_platform" \
     --rm \
     -it \
     --init \

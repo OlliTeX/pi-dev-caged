@@ -90,6 +90,8 @@ docker pull ollitex/pi-agent-ubuntu26:latest
 
 Run `./pi-agent.sh run` on Linux/macOS, or `.\pi-agent.ps1 run` in Windows PowerShell. Use `shell` instead of `run` to open a shell. The current directory is mounted at `/workspace` by default; set `WORKDIR` (or use `-Workdir` with PowerShell) to mount a different project.
 
+The launchers and `make run`/`make shell` explicitly request the native platform. The same image tag can point to different platforms locally; if the native image is missing, pull it with `make pull` or `docker pull --platform linux/amd64 ollitex/pi-agent-ubuntu26:latest` (use `linux/arm64` on ARM64). Use the cross-platform options below when emulation is intentional.
+
 On Linux, if the container cannot read the key file or write to a mounted project or settings file, the image's `pi` UID/GID may differ from your host user. Build locally as your normal user with `make build` to embed your host UID/GID; existing Docker volumes may retain their previous ownership.
 
 ## Build image
@@ -140,6 +142,8 @@ make xshell XBUILD_PLATFORM=linux/arm64
 These targets run the image with Docker's `--platform` option and use the same mounts and runtime safety flags as `run` and `shell`.
 
 Node and nvm installations persist in platform-specific Docker volumes, such as `pi-nvm-linux-amd64` and `pi-nvm-linux-arm64`, so binaries from one architecture do not mask those in the other image. Existing `pi-nvm-data` volumes are not deleted or migrated. Set `NVM_VOL` explicitly to use a different volume; use a separate volume for each platform. `make clean-vol` removes the native platform's NVM volume (or the volume selected by `NVM_VOL`), along with the agent and uv volumes.
+
+If a previous run populated a platform's NVM volume with the wrong architecture, use a new `NVM_VOL` for that platform or inspect the existing volume before migrating its contents. Volumes are not deleted automatically.
 
 ## Push a multi-platform image
 
