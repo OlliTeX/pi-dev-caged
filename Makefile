@@ -6,6 +6,9 @@ XBUILD_ARCH     := $(notdir $(XBUILD_PLATFORM))
 XPUSH_PLATFORMS ?= linux/amd64,linux/arm64
 XPUSH_BUILDER   ?= pi-multi
 
+# Directory containing this Makefile (evaluated before any include)
+MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
 HOST_UID     ?= 1000
 HOST_GID     ?= 1000
 
@@ -21,10 +24,16 @@ else ifneq ($(filter aarch64 arm64 ARM64,$(HOST_ARCH)),)
 endif
 NATIVE_PLATFORM ?= linux/$(HOST_ARCH)
 NVM_PLATFORM  ?= $(NATIVE_PLATFORM)
-NVM_VOL       ?= pi-nvm-$(subst /,-,$(NVM_PLATFORM))
 MODELS_JSON   ?= $(CURDIR)/models.json
 SETTINGS_JSON ?= $(CURDIR)/settings.json
-WORKDIR       ?= $(CURDIR)
+
+# Everything lives in sub-folders of BASE_DIR (override any of them on the command line)
+BASE_DIR      ?= $(MAKEFILE_DIR)data
+WORKDIR       ?= $(BASE_DIR)/workspace
+AGENT_DIR     ?= $(BASE_DIR)/agent
+CACHE_DIR     ?= $(BASE_DIR)/cache
+# nvm is per-platform because the Node binaries differ
+NVM_HOST_DIR  ?= $(BASE_DIR)/nvm-$(subst /,-,$(NVM_PLATFORM))
 
 ifeq ($(OS),Windows_NT)
 	# Keep default UID/GID values on Windows hosts.
@@ -36,15 +45,12 @@ endif
 # Mounts shared by run and shell
 PI_MOUNTS = \
 	-v "$(WORKDIR):/workspace" \
-	-v "$(AGENT_VOL):/home/pi/.pi/agent" \
-	-v "$(UV_CACHE_VOL):/home/pi/.cache/uv" \
-	-v "$(NVM_VOL):/home/pi/.nvm" \
+	-v "$(AGENT_DIR):/home/pi/.pi/agent" \
+	-v "$(CACHE_DIR):/home/pi/.cache" \
+	-v "$(NVM_HOST_DIR):/home/pi/.nvm" \
 	-v "$(MODELS_JSON):/home/pi/.pi/agent/models.json:ro" \
 	-v "$(SETTINGS_JSON):/home/pi/.pi/agent/settings.json"
 
-# Pass WORKDIR=/path/to/project on the command line (defaults to current directory)
-AGENT_VOL    ?= pi-agent-data
-UV_CACHE_VOL ?= pi-uv-cache
 xrun xshell: NVM_PLATFORM = $(XBUILD_PLATFORM)
 
 API_URL ?= https://chat-ai.academiccloud.de/v1
@@ -60,7 +66,7 @@ DOCKER_RUN_FLAGS ?= \
 	--memory=8g \
 	--cpus=4
 
-.PHONY: help build build-no-cache xbuild xbuild-setup push xpush xpush-setup pull run shell xrun xshell verify clean-vol prepare
+.PHONY: help build build-no-cache xbuild xbuild-setup push xpush xpush-setup pull run shell xrun xshell verify clean-nvm clean-cache prepare models
 
 help:
 	@echo "Targets:"
@@ -72,12 +78,13 @@ help:
 	@echo "  make xpush [IMAGE_TAG=...]        Build and push a multi-platform image"
 	@echo "  make xpush-setup                 Create the $(XPUSH_BUILDER) Buildx builder"
 	@echo "  make pull [IMAGE_TAG=...]         Pull $(IMAGE_NAME):<tag> from registry"
-	@echo "  make run WORKDIR=/path/to/repo   Run pi agent mounted at /workspace"
-	@echo "  make shell WORKDIR=/path/to/repo Open a bash shell in the container"
+	@echo "  make run [WORKDIR=/path/to/repo] Run pi agent (default workspace: $(WORKDIR))"
+	@echo "  make shell [WORKDIR=/path/to/repo] Open a bash shell in the container"
 	@echo "  make xrun [XBUILD_PLATFORM=linux/arm64]  Run the cross-built image under emulation"
 	@echo "  make xshell [XBUILD_PLATFORM=linux/arm64] Open a shell in the cross-built image"
 	@echo "  make verify                      Verify Node, npm, pi, and uv inside container"
-	@echo "  make clean-vol                   Remove agent, uv, and selected NVM volumes"
+	@echo "  make clean-nvm                   Delete the host nvm folder (reseeded from the image on next run)"
+	@echo "  make clean-cache                 Delete the host cache folder"
 	@echo "  make models [API_TOKEN=...]      List models available at the API endpoint"
 
 build:
@@ -121,13 +128,21 @@ xpush:
 pull:
 	docker pull --platform $(NATIVE_PLATFORM) $(IMAGE)
 
+# Create host folders as the current user (so they are not root-owned) and
+# seed the nvm folder from the image on first use.
 prepare:
 	@test -f "$(MODELS_JSON)"   || { echo "Missing $(MODELS_JSON)"   >&2; exit 1; }
 	@test -f "$(SETTINGS_JSON)" || { echo "Missing $(SETTINGS_JSON)" >&2; exit 1; }
-	@mkdir -p "$(WORKDIR)"
-	@docker volume create $(AGENT_VOL)    >/dev/null
-	@docker volume create $(UV_CACHE_VOL) >/dev/null
-	@docker volume create $(NVM_VOL)      >/dev/null
+	@mkdir -p "$(WORKDIR)" "$(AGENT_DIR)" "$(CACHE_DIR)" "$(NVM_HOST_DIR)"
+	@[ -e "$(AGENT_DIR)/models.json" ]   || : > "$(AGENT_DIR)/models.json"
+	@[ -e "$(AGENT_DIR)/settings.json" ] || : > "$(AGENT_DIR)/settings.json"
+	@if [ -z "$$(ls -A "$(NVM_HOST_DIR)" 2>/dev/null)" ]; then \
+		echo "Seeding $(NVM_HOST_DIR) from $(IMAGE) ..." >&2; \
+		docker run --rm --platform $(NVM_PLATFORM) \
+			--entrypoint cp \
+			-v "$(NVM_HOST_DIR):/seed" \
+			$(IMAGE) -a /home/pi/.nvm/. /seed/ || exit 1; \
+	fi
 
 run: prepare
 	docker run --platform $(NATIVE_PLATFORM) $(DOCKER_RUN_FLAGS) $(PI_MOUNTS) $(IMAGE)
@@ -148,8 +163,12 @@ verify:
 		[ -s "$$NVM_DIR/nvm.sh" ] && . "$$NVM_DIR/nvm.sh" && \
 		node -v && npm -v && pi --version && uv --version'
 
-clean-vol:
-	docker volume rm $(AGENT_VOL) $(UV_CACHE_VOL) $(NVM_VOL)
+# Remove the host nvm folder so it is reseeded from a newer image
+clean-nvm:
+	rm -rf "$(NVM_HOST_DIR)"
+
+clean-cache:
+	rm -rf "$(CACHE_DIR)"
 
 models:
 	@docker run --platform $(NATIVE_PLATFORM) $(DOCKER_RUN_FLAGS) \
@@ -161,3 +180,4 @@ models:
 		resp=$$(curl -sS --fail-with-body "$$API_URL/models" \
 			-H "Authorization: Bearer $$API_TOKEN") || { echo "$$resp" >&2; exit 1; }; \
 		echo "$$resp" | jq -r ".data[].id"'
+

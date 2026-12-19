@@ -22,14 +22,25 @@ function Get-EnvValue {
     return $value
 }
 
+function Resolve-AbsolutePath {
+    param([string] $Path)
+
+    if (-not [IO.Path]::IsPathRooted($Path)) {
+        $Path = Join-Path (Get-Location).Path $Path
+    }
+    New-Item -ItemType Directory -Force -Path $Path | Out-Null
+    return (Resolve-Path -LiteralPath $Path).Path
+}
+
+# Everything lives in sub-folders of BaseDir
+$baseDir = Resolve-AbsolutePath (Get-EnvValue -Name "BASE_DIR" -Default (Join-Path $PSScriptRoot "data"))
+
 if ([string]::IsNullOrWhiteSpace($Workdir)) {
-    $Workdir = (Get-Location).Path
+    $Workdir = Join-Path $baseDir "workspace"
 }
-if (-not [IO.Path]::IsPathRooted($Workdir)) {
-    $Workdir = Join-Path (Get-Location).Path $Workdir
-}
-New-Item -ItemType Directory -Force -Path $Workdir | Out-Null
-$Workdir = (Resolve-Path -LiteralPath $Workdir).Path
+$Workdir = Resolve-AbsolutePath $Workdir
+$agentDir = Resolve-AbsolutePath (Get-EnvValue -Name "AGENT_DIR" -Default (Join-Path $baseDir "agent"))
+$cacheDir = Resolve-AbsolutePath (Get-EnvValue -Name "CACHE_DIR" -Default (Join-Path $baseDir "cache"))
 
 $modelsJson = Get-EnvValue -Name "MODELS_JSON" -Default (Join-Path $PSScriptRoot "models.json")
 $settingsJson = Get-EnvValue -Name "SETTINGS_JSON" -Default (Join-Path $PSScriptRoot "settings.json")
@@ -42,30 +53,37 @@ if (-not (Test-Path -LiteralPath $settingsJson -PathType Leaf)) {
 $modelsJson = (Resolve-Path -LiteralPath $modelsJson).Path
 $settingsJson = (Resolve-Path -LiteralPath $settingsJson).Path
 
-$imageName = Get-EnvValue -Name "IMAGE_NAME" -Default "ollitex/pi-agent-ubuntu26"
-$imageTag = Get-EnvValue -Name "IMAGE_TAG" -Default "latest"
-$agentVol = Get-EnvValue -Name "AGENT_VOL" -Default "pi-agent-data"
-$uvCacheVol = Get-EnvValue -Name "UV_CACHE_VOL" -Default "pi-uv-cache"
-if ([string]::IsNullOrWhiteSpace($Platform)) {
-    $hostArch = $env:PROCESSOR_ARCHITEW6432
-    if ([string]::IsNullOrWhiteSpace($hostArch)) {
-        $hostArch = $env:PROCESSOR_ARCHITECTURE
-    }
-    if ([string]::IsNullOrWhiteSpace($hostArch)) {
-        $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-    }
-    switch ($hostArch.ToLowerInvariant()) {
-        { $_ -in "amd64", "x64" } { $Platform = "linux/amd64" }
-        "arm64" { $Platform = "linux/arm64" }
-        default { throw "Unsupported host architecture '$hostArch'. Specify -Platform explicitly." }
+# Pre-create mount points for the nested file mounts
+foreach ($name in @("models.json", "settings.json")) {
+    $placeholder = Join-Path $agentDir $name
+    if (-not (Test-Path -LiteralPath $placeholder)) {
+        New-Item -ItemType File -Path $placeholder | Out-Null
     }
 }
-$nvmVol = Get-EnvValue -Name "NVM_VOL" -Default ("pi-nvm-" + $Platform.Replace("/", "-"))
 
-foreach ($volume in @($agentVol, $uvCacheVol, $nvmVol)) {
-    docker volume create $volume | Out-Null
+$imageName = Get-EnvValue -Name "IMAGE_NAME" -Default "ollitex/pi-agent-ubuntu26"
+$imageTag = Get-EnvValue -Name "IMAGE_TAG" -Default "latest"
+$image = "$($imageName):$($imageTag)"
+if ([string]::IsNullOrWhiteSpace($Platform)) {
+    $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+    if ($hostArch -eq "x64") {
+        $hostArch = "amd64"
+    }
+    $Platform = "linux/$hostArch"
+}
+
+# nvm is per-platform because the Node binaries differ
+$nvmDir = Resolve-AbsolutePath (Get-EnvValue -Name "NVM_HOST_DIR" -Default (Join-Path $baseDir ("nvm-" + $Platform.Replace("/", "-"))))
+
+# Seed the host nvm folder from the image on first use
+if (-not (Get-ChildItem -LiteralPath $nvmDir -Force | Select-Object -First 1)) {
+    Write-Host "Seeding $nvmDir from $image ..."
+    docker run --rm --platform $Platform `
+        --entrypoint cp `
+        -v "$($nvmDir):/seed" `
+        $image -a /home/pi/.nvm/. /seed/
     if ($LASTEXITCODE -ne 0) {
-        throw "Failed to create Docker volume $volume"
+        throw "Failed to seed $nvmDir from $image"
     }
 }
 
@@ -87,15 +105,16 @@ if ($Action -eq "shell") {
 
 $dockerArgs += @(
     "-v", "$($Workdir):/workspace",
-    "-v", "${agentVol}:/home/pi/.pi/agent",
-    "-v", "${uvCacheVol}:/home/pi/.cache/uv",
-    "-v", "${nvmVol}:/home/pi/.nvm",
+    "-v", "$($agentDir):/home/pi/.pi/agent",
+    "-v", "$($cacheDir):/home/pi/.cache",
+    "-v", "$($nvmDir):/home/pi/.nvm",
     "-v", "$($modelsJson):/home/pi/.pi/agent/models.json:ro",
     "-v", "$($settingsJson):/home/pi/.pi/agent/settings.json",
-    "$($imageName):$($imageTag)"
+    $image
 )
 
 & docker @dockerArgs
 if ($LASTEXITCODE -ne 0) {
     throw "docker run failed with exit code $LASTEXITCODE"
 }
+

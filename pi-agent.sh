@@ -24,9 +24,13 @@ fi
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 IMAGE_NAME=${IMAGE_NAME:-ollitex/pi-agent-ubuntu26}
 IMAGE_TAG=${IMAGE_TAG:-latest}
-WORKDIR=${WORKDIR:-$(pwd)}
-AGENT_VOL=${AGENT_VOL:-pi-agent-data}
-UV_CACHE_VOL=${UV_CACHE_VOL:-pi-uv-cache}
+
+# Everything lives in sub-folders of BASE_DIR
+BASE_DIR=${BASE_DIR:-"$SCRIPT_DIR/data"}
+WORKDIR=${WORKDIR:-"$BASE_DIR/workspace"}
+AGENT_DIR=${AGENT_DIR:-"$BASE_DIR/agent"}
+CACHE_DIR=${CACHE_DIR:-"$BASE_DIR/cache"}
+
 if [ -n "${XBUILD_PLATFORM:-}" ]; then
     run_platform=$XBUILD_PLATFORM
 else
@@ -37,7 +41,10 @@ else
     esac
     run_platform=linux/$host_arch
 fi
-NVM_VOL=${NVM_VOL:-pi-nvm-$(printf '%s' "$run_platform" | tr / -)}
+
+# nvm is per-platform because the Node binaries differ
+NVM_HOST_DIR=${NVM_HOST_DIR:-"$BASE_DIR/nvm-$(printf '%s' "$run_platform" | tr / -)"}
+
 MODELS_JSON=${MODELS_JSON:-"$SCRIPT_DIR/models.json"}
 SETTINGS_JSON=${SETTINGS_JSON:-"$SCRIPT_DIR/settings.json"}
 
@@ -50,10 +57,21 @@ if [ ! -f "$SETTINGS_JSON" ]; then
     exit 1
 fi
 
-mkdir -p "$WORKDIR"
-docker volume create "$AGENT_VOL" >/dev/null
-docker volume create "$UV_CACHE_VOL" >/dev/null
-docker volume create "$NVM_VOL" >/dev/null
+# Create the folders as the current user, so they are not root-owned
+mkdir -p "$WORKDIR" "$AGENT_DIR" "$CACHE_DIR" "$NVM_HOST_DIR"
+
+# Pre-create mount points for the nested file mounts, for the same reason
+[ -e "$AGENT_DIR/models.json" ] || : > "$AGENT_DIR/models.json"
+[ -e "$AGENT_DIR/settings.json" ] || : > "$AGENT_DIR/settings.json"
+
+# Seed the host nvm folder from the image on first use
+if [ -z "$(ls -A "$NVM_HOST_DIR" 2>/dev/null || true)" ]; then
+    echo "Seeding $NVM_HOST_DIR from $IMAGE_NAME:$IMAGE_TAG ..." >&2
+    docker run --rm --platform "$run_platform" \
+        --entrypoint cp \
+        -v "$NVM_HOST_DIR:/seed" \
+        "$IMAGE_NAME:$IMAGE_TAG" -a /home/pi/.nvm/. /seed/
+fi
 
 set -- run --platform "$run_platform" \
     --rm \
@@ -71,9 +89,9 @@ fi
 
 set -- "$@" \
     -v "$WORKDIR:/workspace" \
-    -v "$AGENT_VOL:/home/pi/.pi/agent" \
-    -v "$UV_CACHE_VOL:/home/pi/.cache/uv" \
-    -v "$NVM_VOL:/home/pi/.nvm" \
+    -v "$AGENT_DIR:/home/pi/.pi/agent" \
+    -v "$CACHE_DIR:/home/pi/.cache" \
+    -v "$NVM_HOST_DIR:/home/pi/.nvm" \
     -v "$MODELS_JSON:/home/pi/.pi/agent/models.json:ro" \
     -v "$SETTINGS_JSON:/home/pi/.pi/agent/settings.json" \
     "$IMAGE_NAME:$IMAGE_TAG"
